@@ -8,7 +8,8 @@
 数据源（相对本脚本 ../ ）：
   data/block_defs.json    编辑器 define_block_xml 全集 = 字段/输入/影子默认值的权威模板
   data/block_struct.json  329 个积木的结构摘要（output/prev/next/inputs kind）
-  reference_works/*.bcm4 真实作品 = 用法的 ground truth（--use 模式）
+  全仓 *.bcm4             真实作品 = 用法的 ground truth（--use 模式；扫描
+                          reference_works/ envelopes/ examples/ projects/ out/）
 
 用法：
   python query_block.py <关键词>...          模糊搜索（匹配 type 名或定义 XML 内容）
@@ -33,7 +34,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 DEFS = os.path.join(ROOT, "data", "block_defs.json")
 STRUCT = os.path.join(ROOT, "data", "block_struct.json")
-WORKS_DIR = os.path.join(ROOT, "reference_works")
+
+# --use 模式的用例扫描范围：全仓 .bcm4（真实作品 + 信封 + 示例产出 + 你的项目 + out 产物）。
+# 只用 reference_works/ 会漏掉绝大多数积木的真实用法（如 check_key 只在示例/项目里出现）。
+WORK_DIRS = ("reference_works", "envelopes", "examples", "projects", "out")
 
 
 def load_defs():
@@ -104,10 +108,23 @@ def show_type(t, defs, struct, raw=False):
         print("  statement inputs: " + ", ".join(p["statements"]))
 
 
+def iter_work_paths():
+    """全仓 .bcm4 路径（去重、排序确定），含 projects/ 与 out/（用户自己的作品是最相关的用例）。"""
+    seen = set()
+    for d in WORK_DIRS:
+        base = os.path.join(ROOT, d)
+        if not os.path.isdir(base):
+            continue
+        for p in sorted(glob.glob(os.path.join(base, "**", "*.bcm4"), recursive=True)):
+            if p not in seen:
+                seen.add(p)
+                yield p
+
+
 def iter_work_blocks():
-    """遍历 reference_works/*.bcm4，yield (work_name, block_dict)。"""
-    for path in sorted(glob.glob(os.path.join(WORKS_DIR, "*.bcm4"))):
-        name = os.path.basename(path)
+    """遍历全仓 .bcm4，yield (相对路径标签, block_dict)。"""
+    for path in iter_work_paths():
+        name = os.path.relpath(path, ROOT).replace(os.sep, "/")
         try:
             with open(path, encoding="utf-8") as f:
                 w = json.load(f)
@@ -130,12 +147,12 @@ def use_type(t):
             fieldvals.setdefault(fn, {}).setdefault(str(fv), 0)
             fieldvals[fn][str(fv)] += 1
     if not counts:
-        print("reference_works 里没有 %s 的用例。" % t)
+        print("全仓 .bcm4（reference_works/envelopes/examples/projects/out）里没有 %s 的用例。" % t)
         print("（可把更大的真实作品拷进 reference_works/ 再查，或用 --type 看模板）")
         return
-    print("type: %s —— 真实作品用例" % t)
+    print("type: %s —— 真实作品用例（全仓扫描）" % t)
     for name, c in sorted(counts.items()):
-        print("  %-24s × %d" % (name, c))
+        print("  %-42s × %d" % (name, c))
     for fn, dist in sorted(fieldvals.items()):
         items = sorted(dist.items(), key=lambda kv: -kv[1])
         print("  field %s 取值分布: %s" % (
