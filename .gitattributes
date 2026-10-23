@@ -1,0 +1,5 @@
+# 跨平台换行规范：脚本/文本统一 LF；.bcm4 当二进制（JSON 字节不可被换行改动）
+* text=auto eol=lf
+*.bcm4 binary
+*.png binary
+*.svg binary

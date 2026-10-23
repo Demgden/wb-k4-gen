@@ -1,0 +1,21 @@
+# 生成产物（可随时由 gen.js 重新生成）
+out/
+
+# 你的私有项目（不想公开就把 projects/ 加进来；默认 projects/ 会提交）
+# projects/*/
+
+# 系统 / 编辑器垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.log
+err.txt
+
+# Node
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
