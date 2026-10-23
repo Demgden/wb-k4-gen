@@ -4,6 +4,8 @@
 从「起一个新项目」到「生成 + 校验 + 闭环测试」的全套工具、数据与文档。
 换任何机器：`git clone` 本仓库 → `python tools/scaffold.py 我的作品` → 开工。
 
+> **AI agent 读者**（Codex / Cursor / Continue 等）：先读 `AGENTS.md`——那是给你的入口。
+
 ```bash
 python tools/scaffold.py 我的作品     # 起项目骨架 projects/我的作品/
 cd projects/我的作品 && bash check.sh  # 生成 out/我的作品.bcm4 + 校验
@@ -13,7 +15,8 @@ cd projects/我的作品 && bash check.sh  # 生成 out/我的作品.bcm4 + 校�
 ## 目录地图
 
 ```
-模板/
+tools4k4/
+├── AGENTS.md               ← AI agent 入口（任务地图 + 命令速查 + 铁律）
 ├── README.md               ← 本文件
 ├── docs/
 │   ├── block_reference.md  ← 15 条编辑器语义铁律（改积木前必读，踩坑全集）
@@ -95,7 +98,8 @@ DSL 全部助手见 `tools/bcm4gen.js` 头部注释。
 8. VM 参考模型必须与积木浮点结合顺序位级一致（禁 `x**2`，显式写 `x*x`）；
 9. `lists_replace` 越界 = 静默空操作，列表必须先 `listAdd` 扩容到位；
 10. 状态列表按容量上限预扩展（含易漏的 `边数`/`刚R`）；
-11. 可点击角色必须 `visible:true`；12. 背景用真 scene 不用角色；
+11. 可点击角色必须 `visible:true`；
+12. 背景用真 scene 不用角色；
 13. 参数化按键范式：一键循环切参数（存可见变量）+ 一键执行；
 14. 一步执行(warp)包住 forever 的循环体，不是 forever 本身；
 15. 多克隆体/多刚体用「每实例自匹配自己那一格」，禁外部顺序计数器扫描。
@@ -107,9 +111,17 @@ Node.js + Python 3，任意 POSIX shell（Windows 用 Git Bash）。
 
 ## 发布为 git 仓库
 
+本仓库**已完成** `git init`（main 分支，首次提交见 `git log`）。推到远程：
+
 ```bash
-git init && git add -A && git commit -m "kitten4 .bcm4 基础工作模板"
-git remote add origin <你的仓库地址> && git push -u origin main
+git remote add origin <你的仓库地址>
+git push -u origin main
 ```
-注意：提交前确认 `projects/` 下没有不想公开的私有作品；
-`out/` 与系统垃圾文件已被 `.gitignore` 忽略。建议公开发布时补一个 LICENSE。
+
+发布前检查单：
+1. `git status` 确认 `out/`（生成产物）未被提交——已在 `.gitignore`
+2. `projects/` 下没有不想公开的私有作品（有就移出或加 `.gitignore`）
+3. 建议补一个 `LICENSE`（如 MIT）
+4. 换设备验证：`git clone <地址> /tmp/t && cd /tmp/t && bash examples/poorphy/check_all.sh`
+
+`.gitattributes` 已规定：文本统一 LF，`.bcm4`/图片按二进制（防止换行改动字节）。
