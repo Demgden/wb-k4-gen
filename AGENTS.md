@@ -45,6 +45,9 @@ kitten4（编程猫）`.bcm4` 作品开发基础设施：**积木 DSL 生成器 
 
 > 这个标注不是口头承诺：`tools/verify_dsl.py` 会逐条核对声明与源码是否一致，对不上就报错。
 > 所以「[库已自动]」是**被验证过**的，可以放心跳过。
+>
+> 上面这些条数也不是手写的：它们由 `data/rules.json` 派生，门禁会核对本文件里
+> 写的条数与真源一致 —— 散文里的数字一旦漂了，`verify_dsl.py` 立刻报错。
 
 最常踩的 3 条（其余用 `ask.py law` 查）：
 
@@ -116,7 +119,7 @@ tools4k4/
 ├── projects/       你的项目（scaffold 生成）
 ├── out/            产物（gitignore）
 ├── docs/           block_reference.md(铁律全文·按需查) workflow.md(完整工作流)
-└── reference_works/  真实作品 + INDEX.md
+└── reference_works/  真实作品（florr合卡 / florr-重置版 / 预瞄）
 ```
 
 ## 7. 交付前
