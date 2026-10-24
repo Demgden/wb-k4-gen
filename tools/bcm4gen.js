@@ -151,8 +151,9 @@ const round = a => ({ type: "math_round", fields: { OP: "ROUND" }, inputs: { NUM
 // 注意：参数传变量名；V() 每次新建节点，同一节点对象用于 A、B 两输入会丢一条边（mul 缺 A）。
 const stepLen = (nx, ny) => sqrt(add(mul(V(nx), V(nx)), mul(V(ny), V(ny))));
 const rnd = (a, b) => ({ type: "random", inputs: { a: a, b: b }, out: true });
-// 取模
-const mod = (a, b) => ({ type: "math_mod", inputs: { DIVIDEND: a, DIVISOR: b }, out: true });
+// 取模。注意：kitten4 的类型名是 math_modulo，不是 Scratch 的 math_mod——
+// 未注册类型会让编辑器建块抛异常（≥1000 块走异步加载、异常被吞）→ 工作区空白/积木不连接
+const mod = (a, b) => ({ type: "math_modulo", inputs: { DIVIDEND: a, DIVISOR: b }, out: true });
 
 const B = (type, fields = {}, inputs = {}, body = null, mutation = "") => ({ type, fields, inputs, body, mutation });
 const move = n => B("self_go_forward", {}, { steps: lit(n) });
@@ -548,5 +549,5 @@ module.exports = {
   ifChain, chain, onStart, onClone, defParam, paramRef,
   defStyle, defActor, defScene, script, cloneScript, sceneScript, emitScript,
   build, write, reset, gatherVariables,
-  get state() { return { vars, lists, styles, actors, groups, audio, SCENE_ID, SCENE_BDJ, actorOrder }; },
+  get state() { return { vars, lists, styles, actors, groups, audio, audio_order, SCENE_ID, SCENE_BDJ, actorOrder }; },
 };
