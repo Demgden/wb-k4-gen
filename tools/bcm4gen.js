@@ -196,6 +196,18 @@ const imageStamp = () => B("image_stamp");
 // 注意：warp 只能包「有界」循环；内部 repeat_forever 会在「一帧」内无法展开 → VM/编辑器会卡死。
 const warp = body => B("warp", {}, {}, { DO: chain(...body) });
 
+// 计时器（实证自 kitten.js）：
+//   get_timer 读取「虚拟秒」，但必须先用 set_timer_state(start) 启动计时，否则恒为 0。
+//   show_hide_timer 控制编辑器默认那个丑陋的计时器 UI（默认空作品会自动注入 hide+start，
+//   手写作品不会 → 不调用就一直显示默认计时器）。
+//   reset_timer / set_timer_state(reset) 归零并 set_time("0.00")。
+const getTimer = () => ({ type: "get_timer", out: true });
+const startTimer = () => B("set_timer_state", { actions: "start" });
+const stopTimer = () => B("set_timer_state", { actions: "stop" });
+const resetTimer = () => B("set_timer_state", { actions: "reset" });
+const hideTimer = () => B("show_hide_timer", { state: "hide" });
+const showTimer = () => B("show_hide_timer", { state: "show" });
+
 // controls_if：铁律 7 —— 它是 if/else-if（首个命中即返回），不是独立多 if。
 // branches 形如 [{cond, body}, {cond, body}, {cond:null, body}]，高阈值分支务必排在前面。
 function ifChain(branches) {
@@ -546,6 +558,7 @@ module.exports = {
   cloneIdx, cloneNum, appear, hide, costume, fade, scaleUp, shake,
   penDown, penUp, penColor, penSize, clearDraw, play, stopAud,
   listAdd, listSet, listGet, listLen, wait, forever, repeatN, setScene, imageStamp, warp,
+  getTimer, startTimer, stopTimer, resetTimer, hideTimer, showTimer,
   ifChain, chain, onStart, onClone, defParam, paramRef,
   defStyle, defActor, defScene, script, cloneScript, sceneScript, emitScript,
   build, write, reset, gatherVariables,
