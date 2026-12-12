@@ -1,6 +1,6 @@
 # kitten4 .bcm4 基础工作模板
 
-一套**自包含、可发布 git 仓库**的 kitten4（编程猫）`.bcm4` 作品开发基础设施：
+一套**自包含*的 kitten4（编程猫）`.bcm4` 作品开发基础设施：
 从「起一个新项目」到「生成 + 校验 + 闭环测试」的全套工具、数据与文档
 `git clone` 本仓库 → `python tools/scaffold.py 我的作品` → 开工
 
@@ -63,9 +63,9 @@ tools4k4/
 ├── projects/               ← 你的项目（scaffold.py 生成；.gitkeep 占位）
 ├── out/                    ← 生成产物（.gitignore 忽略）
 └── reference_works/        ← 真实作品（查询/对照用，不参与生成）
-    ├── florr合卡.bcm4      ← 过程(函数)用法的紧凑实例
-    ├── florr-重置版.bcm4   ← 大型作品：多列表状态机
-    └── 预瞄.bcm4          ← 参照作品
+    ├── florr合卡.bcm4      ← 过程(函数)的紧凑实例
+    ├── 球体物理   ← 列表,计算块
+    └── 预瞄.bcm4          ← 计算快,侦测类
 ```
 
 ## 三条上手路径
@@ -76,24 +76,25 @@ tools4k4/
 | **跑通示例** | `bash examples/poorphy/check_all.sh`（生成 + 校验 + VM 240 帧闭环测试） |
 | **学习 DSL** | 读 `tools/template_work.js`（从零搭最小作品）→ `node tools/template_work.js` → `out/我的作品(模板).bcm4` |
 
-## 项目挪出仓库怎么办
-
-项目用 `kitten4_root.js` 定位工具链（scaffold 自动复制进项目），不要写死相对路径
-
 ```js
 const { root: TOOLS_ROOT, requireTool, dataPath } = require("./kitten4_root.js");
 const K = requireTool("bcm4gen.js");
 ```
 
-# 读懂任意已有作品
+### 读懂任意已有作品
 python tools/bcm4_read.py reference_works/florr合卡.bcm4
 
-# 校验任意作品（发布门禁）
+### 在大作品里定位"谁写了它 / 谁调了它"（AI agent 友好）
+python tools/bcm4_query.py 作品.bcm4 writes x       # 列表/变量的每个写点
+python tools/bcm4_query.py 作品.bcm4 calls 与连接   # 函数被谁调用、传了什么
+python tools/bcm4_query.py 作品.bcm4 fn 与连接      # 打印该函数全文 + 调用方
+python tools/bcm4_query.py 作品.bcm4 nan            # 除零 + 未初始化共享暂存 体检
+
+### 校验任意作品（发布门禁）
 bash tools/check_all.sh out/我的作品.bcm4 [vm_test.py]
 
-# 仓库自检（知识库一致 + 示例全流程）
+### 仓库自检（知识库一致 + 示例全流程）
 bash tools/check_repo.sh [--full]
 
-# 空白基础作品（快速验证编辑器链路）
+### 空白基础作品（快速验证编辑器链路）
 node tools/gen_basic.js
-```

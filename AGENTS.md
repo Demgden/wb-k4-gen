@@ -11,7 +11,7 @@ python tools/ask.py orient
 ```
 
 它会告诉你：这是什么仓库、现在该干什么、5 条最常用命令、3 条最容易犯的错。
-**跑完直接开工，不要再翻文档。**
+**跑完直接开工**
 
 ## 1. 这是什么
 
@@ -30,10 +30,32 @@ kitten4（编程猫）`.bcm4` 作品开发基础设施：**积木 DSL 生成器 
 | 查某积木的结构/真实用例 | `python tools/ask.py blocks --type <类型>` / `--use <类型>` |
 | 编辑器里表现不对 | `python tools/ask.py symptom <症状>` —— 按症状反查根因 |
 | 读懂别人的 .bcm4 | `python tools/ask.py task read` |
+| **查某个函数/变量在项目里的来龙去脉** | `python tools/bcm4_query.py <f.bcm4> writes <列表名>` / `calls <函数名>` / `fn <函数名>` |
+| 查一个"数值突然变 NaN / 列表项数不合规范"的怪 bug | `bcm4_query.py <f> unset`（共享暂存*先读后写）+ `div`（除零点） |
 | 写 VM 闭环测试 | `python tools/ask.py task vm` |
 | 交付前自检 | `python tools/ask.py guard` |
 
 详细食谱：`python tools/ask.py task`（new / edit / read / debug / vm）
+
+### 2.1 代码导航：别再把整份 dump 成 txt 再 grep
+
+`bcm4_read.py` 产出的是**给人读的散文**，适合通读一遍；一旦要回答"谁写了 `列表[x]`"
+"谁调了 `与连接`""这个函数有哪些除法"，用 `bcm4_query.py`（底层 `bcm4_api.py`，
+可 `from bcm4_api import Project` 直接用）：
+
+| 命令 | 作用 |
+|---|---|
+| `ents` / `funcs [角色]` | 角色/场景一览、函数清单 |
+| `fn <函数名> [--ent 角色]` | 打印该函数全文 + 调用方摘要（不截断） |
+| `calls <函数名>` / `callers <函数名>` | 所有调用点及其实参 / 按调用方聚合 |
+| `writes <名>` / `reads <名>` | 变量或列表的**每个写点/读点**（索引 + 值 + 所在函数） |
+| `div [--ent 角色]` | 全部除法点（分母非字面量会被标出来）→ 除零体检 |
+| `unset [函数名]` | 跨函数共享的 `暂存*` 里"先读后写"的（未初始化就拿去算）→ NaN 源头常用 |
+| `find <文本>` | 在渲染后的代码里全文搜索 |
+| `nan` | 一次跑完 `div` + `unset` 的体检 |
+| 任意命令 + `--json` | 结构化输出，便于脚本/agent 消费 |
+
+> 这些命令**只读 `.bcm4` 原文**，不依赖中间产物，所以永远和文件同步。
 
 ## 3. 铁律怎么用
 
@@ -67,6 +89,7 @@ kitten4（编程猫）`.bcm4` 作品开发基础设施：**积木 DSL 生成器 
 | 按键/鼠标交互无反应 | 布尔与数字比较（`true≠1`） | VM 测试 |
 | 新个体参数恒 0 / 读列表崩 | `lists_replace` 越界静默丢失 | VM 测试的「越界抛错」语义 |
 | VM 与编辑器行为分叉 | 参考模型浮点结合顺序不一致 | 精确 `==` 逐帧扫描 |
+| 某实体的数值突然变 `NaN`（表现为"列表的项数不合规范"、物体瞬移/永不死亡） | 共享 `暂存*` 先读后写（如 `线段碰圆` 用调用方的 `暂存6/7/8`），或除数被 `ROUND` 成 0 → `0×∞`/`0/0` | `bcm4_query.py unset` + `div`；除法前缓存分母并 `如果 不成立(分母 >= ε) → 返回` |
 
 按症状查：`python tools/ask.py symptom <关键词>`
 
@@ -96,7 +119,7 @@ const defs = dataPath("block_defs.json");
 ```
 
 解析顺序：`TOOLS4K4_HOME` 环境变量 → 从项目逐级向上找 `tools4k4/` → 常见兄弟目录 →
-都失败时抛出**带排查建议**的错误（而不是一句天书）。
+都失败时抛出**带排查建议**的错误。
 
 项目完全独立时：`export TOOLS4K4_HOME=/path/to/tools4k4`。
 
@@ -109,6 +132,9 @@ tools4k4/
 │                   ask.py(★ 查询入口) query_block.py(积木速查) extract_dsl_api.py
 │                   extract_registry.py validate_bcm4.py check_connections.js
 │                   verify_procedures.py verify_dsl.py bcm4_read.py(反编译)
+│                   bcm4_patch.py(批量改/删积木) bcm4_build.py(构造并插入新积木)
+│                   bcm4_json.py(按 JS 规则序列化 .bcm4)
+│                   bcm4_api.py(结构查询库) bcm4_query.py(★ 代码导航: writes/calls/fn/div/unset)
 │                   kitten4_root.js(工具链定位·项目挪目录仍有效)
 │                   check_all.sh(作品门禁) check_repo.sh(仓库门禁)
 ├── data/           block_defs.json(影子模板) block_struct.json(结构摘要)
@@ -119,7 +145,7 @@ tools4k4/
 ├── projects/       你的项目（scaffold 生成）
 ├── out/            产物（gitignore）
 ├── docs/           block_reference.md(铁律全文·按需查) workflow.md(完整工作流)
-└── reference_works/  真实作品（florr合卡 / florr-重置版 / 预瞄）
+└── reference_works/  真实作品（florr合卡 / 球体物理 / 预瞄）
 ```
 
 ## 7. 交付前
