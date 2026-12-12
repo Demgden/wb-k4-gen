@@ -22,6 +22,11 @@ const STMT_INPUTS = {
   repeat_forever: ["DO"],
   repeat_forever_until: ["DO"],
   start_as_a_mirror: ["DO"],
+  self_listen: ["DO"],
+  on_keydown: ["DO"],
+  sprite_on_tap: ["DO"],
+  start_on_click: [],
+  on_midimusic_play_note: ["DO"],
 };
 
 // input names per type from the XML defs (inner XML)
