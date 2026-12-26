@@ -40,7 +40,9 @@ tools4k4/
 │   ├── verify_procedures.py← 过程(函数)定义/调用的 shadows+mutation 校验
 │   ├── verify_dsl.py       ← 知识库与实现一致（防止索引对 agent 说谎）
 │   ├── kitten4_root.js     ← 工具链定位（项目挪出仓库后仍能找到 tools4k4）
-│   ├── bcm4_read.py        ← 反编译任意 .bcm4 为可读伪代码（「读懂」模式）
+│   ├── bcm4_read.py        ← 反编译任意 .bcm4（人读模式 / --ai 紧凑锚点 / --json 结构化）
+│   ├── bcm4_cache.py       ← ★预编译逻辑缓存 + 理解难度索引（面向 AI 代理）
+│   ├── bcm4_ai.py          ← ★AI 代理统一入口（缓存/难度/定位/预算/备份/校验闭环）
 │   ├── query_block.py      ← ★积木特性速查（字段/输入/影子/真实用例）
 │   ├── check_all.sh        ← 通用门禁：信封校验 + 连接完整性（+可选 VM 测试）
 │   └── check_repo.sh       ← 仓库自检：知识库一致 + 示例全流程
@@ -61,7 +63,7 @@ tools4k4/
 │       ├── PoorPhy.bcm4    ←   产出（默认测试目标）
 │       └── check_all.sh    ←   示例一键全流程
 ├── projects/               ← 你的项目（scaffold.py 生成；.gitkeep 占位）
-├── out/                    ← 生成产物（.gitignore 忽略）
+├── out/                    ← 生成产物与 AI 逻辑缓存 out/ai_cache/（.gitignore 忽略）
 └── reference_works/        ← 真实作品（查询/对照用，不参与生成）
     ├── florr合卡.bcm4      ← 过程(函数)的紧凑实例
     ├── 球体物理   ← 列表,计算块
@@ -81,7 +83,20 @@ const { root: TOOLS_ROOT, requireTool, dataPath } = require("./kitten4_root.js")
 const K = requireTool("bcm4gen.js");
 ```
 
-### 读懂任意已有作品
+### 读懂任意已有作品（AI 代理首选：预编译缓存 + 难度索引）
+python tools/bcm4_ai.py 作品.bcm4 orient                 # 开工第一条：真实常量/难度画像/体检
+python tools/bcm4_ai.py 作品.bcm4 index --grade D,C      # 按理解难度看函数（D 级禁止整段读）
+python tools/bcm4_ai.py 作品.bcm4 where 关键词 --around 4 # 只读取命中附近
+python tools/bcm4_ai.py 作品.bcm4 fn 函数名              # 读单个函数（带难度与调用方）
+python tools/bcm4_ai.py 作品.bcm4 snapshot --note 改前    # 改前备份
+python tools/bcm4_ai.py 作品.bcm4 guard --after 备份.bcm4 # 改后：校验 + 刷新缓存 + 差异汇总
+
+大作品（几 MB / 几千块）不要整份 dump 或塞进上下文：造型/坐标/广播历史占约 99% 体积，
+缓存只留逻辑伪代码、数据表与关系索引（压缩数十倍），并按 A/B/C/D 给出理解难度与阅读建议。
+缓存落在 out/ai_cache/，源文件变化后跑 refresh。反编译面向机器还可用
+`bcm4_read.py <作品> --ai`（紧凑锚点+行号）或 `--json`（结构化）。
+
+### 人类通读模式
 python tools/bcm4_read.py reference_works/florr合卡.bcm4
 
 ### 在大作品里定位"谁写了它 / 谁调了它"（AI agent 友好）

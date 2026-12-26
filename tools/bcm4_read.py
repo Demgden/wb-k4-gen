@@ -4,9 +4,12 @@
 bcm4_read.py — 反编译 kitten4 .bcm4 为可读伪代码，让 AI 能"看懂"已有作品。
 
 用法:
-  python bcm4_read.py <work.bcm4> [名称过滤...] [--max N] [--no-vars]
+  python bcm4_read.py <work.bcm4> [名称过滤...] [--max N | --maxlines N] [--no-vars] [--ai | --json]
     名称过滤: 只输出名字含该关键字的角色/场景（如: 幽灵 画笔）
-    --max N : 每个脚本最多渲染 N 行（默认 200）
+    --max N / --maxlines N : 每个脚本最多渲染 N 行（默认 200，--ai/--json 默认不限）
+    --ai   : 面向 AI 代理的紧凑输出（稳定 @E=角色::函数 锚点 + L行号，无人类封面/分隔线）
+    --json : 结构化 JSON（ent/functions/roots/variables），供 agent 或脚本零歧义消费
+    大作品建议改用 bcm4_ai.py / bcm4_cache.py：预编译缓存 + 难度索引，避免整份塞进上下文
 
 输出结构:
   1) 项目概览: 顶层键检查 / 变量与列表 / 音频 / 角色与造型
@@ -14,6 +17,8 @@ bcm4_read.py — 反编译 kitten4 .bcm4 为可读伪代码，让 AI 能"看懂"
      - 变量/列表/音频/角色 UUID 全部还原成名字
      - controls_if 的 mutation(elseif/else) 还原成 如果/否则如果/否则
      - start_as_a_mirror 的 DO 体、on_key 等 DO 槽正确缩进
+     - 编辑器里挂在积木上的注释（block.comment → comments[id].text）接在对应行尾
+       用 "  # 注释" 显示；多行注释压成一行（换行→" ⏎ "）；未挂积木的注释单独列出
 """
 import json
 import re
@@ -275,6 +280,10 @@ class Reader:
         self.actor_name["__self"] = "自己"
         self.scene_name = {sid: s.get("name", sid)
                            for sid, s in (th.get("scenes") or {}).items()}
+        # 注释表（每个角色/场景各自一份，dump_entity 开始时用 set_comments 载入）
+        self.comments = {}
+        self._comment_by_block = {}
+        self._pending = []   # 当前行求值过程中收集到的表达式注释
         # shadow 索引: shadow块id -> {字段名: 值}
         # 用途: 有些块(field 被序列化成 "?")的真实值只存在父块的 shadows XML 里，
         #       例如 lists_get 的 VAR、被折叠成 shadow 的 math_number 的 NUM。
@@ -312,11 +321,66 @@ class Reader:
                "actor": self.actor_name, "scene": self.scene_name}.get(kind, {})
         return tbl.get(uid, f"<{kind}:{str(uid)[:10]}>")
 
+    # ------------------------------------------------------------ 注释
+    def set_comments(self, comments, blocks):
+        """载入当前实体的注释表。
+        编辑器里注释挂在 block["comment"]（注释 id），正文在 comments[id]["text"]；
+        个别数据只在 comments[id]["parent_id"] 指回块，作为兜底映射。"""
+        self.comments = comments or {}
+        self._comment_by_block = {}
+        for cid, c in self.comments.items():
+            if not isinstance(c, dict):
+                continue
+            pid = c.get("parent_id")
+            if pid and pid in (blocks or {}) and not (blocks[pid] or {}).get("comment"):
+                self._comment_by_block[pid] = cid
+        self._pending = []
+
+    def comment_text(self, b):
+        """块上挂的注释文本（压成单行）；没有/为空则 None。"""
+        if not b:
+            return None
+        cid = b.get("comment") or self._comment_by_block.get(b.get("id"))
+        if not cid:
+            return None
+        c = self.comments.get(cid)
+        if isinstance(c, str):
+            text = c
+        elif isinstance(c, dict):
+            text = c.get("text") or ""
+        else:
+            return None
+        text = str(text).strip()
+        if not text:
+            return None
+        return re.sub(r"\s*\n\s*", " ⏎ ", text)
+
+    def _note(self, b):
+        """表达式求值时顺手记下它挂的注释，等这一行输出时统一接到行尾。"""
+        t = self.comment_text(b)
+        if t:
+            self._pending.append(t)
+
+    def emit(self, out, pad, text, block=None):
+        """输出一行；把块自身注释 + 本行表达式里收集到的注释接在行尾同一行。"""
+        trailing = []
+        own = self.comment_text(block)
+        if own:
+            trailing.append(own)
+        for t in self._pending:
+            if t not in trailing:
+                trailing.append(t)
+        self._pending = []
+        if trailing:
+            text = text.rstrip() + "  # " + " | ".join(trailing)
+        out.append(pad + text)
+
     # ------------------------------------------------------------ 表达式
     def expr(self, bid, blocks, conns, depth=0):
         b = blocks.get(bid)
         if b is None:
             return "<?>"
+        self._note(b)
         t = b.get("type", "?")
         f = self.fields_of(b)
         ins = self.inputs_of(bid, blocks, conns)
@@ -456,6 +520,7 @@ class Reader:
             cur = nxt
 
     def render_stmt(self, bid, b, blocks, conns, indent, out, maxlines):
+        self._pending = []
         t = b.get("type")
         f = self.fields_of(b)
         ins = self.inputs_of(bid, blocks, conns)
@@ -480,18 +545,18 @@ class Reader:
             # 只要 INDEX 槽挂了真块，运行时就是 splice(INDEX,1)，不管 TYPE 写的是 first 还是 index。
             # 见 kitten.js: lists_delete → "last"===TYPE? pop() : splice(INDEX-1,1)
             if ty == "all":
-                out.append(pad + f"清空列表[{var}]")
+                self.emit(out, pad, f"清空列表[{var}]", b)
             elif "INDEX" in ins:
-                out.append(pad + f"列表[{var}]删除第[{self._idx_expr(ins, E, b)}]项")
+                self.emit(out, pad, f"列表[{var}]删除第[{self._idx_expr(ins, E, b)}]项", b)
             elif ty == "last":
-                out.append(pad + f"列表[{var}]删除末项")
+                self.emit(out, pad, f"列表[{var}]删除末项", b)
             else:
-                out.append(pad + f"列表[{var}]删除首项(无索引)")
+                self.emit(out, pad, f"列表[{var}]删除首项(无索引)", b)
             return
 
         if t == "lists_replace" and f.get("TYPE") == "last":
             var = self.expr(ins["VAR"], blocks, conns) if "VAR" in ins else self.name("var", f.get("VAR"))
-            out.append(pad + f"列表[{var}]末项 = {E('VALUE')}")
+            self.emit(out, pad, f"列表[{var}]末项 = {E('VALUE')}", b)
             return
 
         # 模板渲染
@@ -501,23 +566,23 @@ class Reader:
             label, spec = tpl
             txt = re.sub(r"\{([A-Za-z_][A-Za-z0-9_]*)\}",
                          lambda m: self._resolve_place(m.group(1), f, ins, E, b), label)
-            out.append(pad + txt.replace("{}{", "{").replace("{}", ""))
+            self.emit(out, pad, txt.replace("{}{", "{").replace("{}", ""), b)
             for name, kind in spec.items():
                 if kind == "stmt" and name in bodies:
                     bodies_used.add(name)
         elif t == "variables_set":
-            out.append(pad + f"变量[{self.name('var', f.get('VAR'))}] = {E('VALUE')}")
+            self.emit(out, pad, f"变量[{self.name('var', f.get('VAR'))}] = {E('VALUE')}", b)
         elif t == "change_variable":
             m = OP_CN.get(f.get("method"), f.get("method"))
-            out.append(pad + f"变量[{self.name('var', f.get('valname'))}] {m} {E('n')}")
+            self.emit(out, pad, f"变量[{self.name('var', f.get('valname'))}] {m} {E('n')}", b)
         elif t == "procedures_call":
-            out.append(pad + f"调用 {self.mutation_text(b)}")
+            self.emit(out, pad, f"调用 {self.mutation_text(b)}", b)
         elif t in ("procedures_2_callnoreturn", "procedures_2_callreturn"):
-            out.append(pad + self._call_text(b, blocks, conns))
+            self.emit(out, pad, self._call_text(b, blocks, conns), b)
         elif t == "procedures_2_return_value":
             v = ins.get("VALUE")
             val = self.expr(v, blocks, conns) if v else (self.shadow_literal(b, "VALUE") or "?")
-            out.append(pad + f"返回 {val}")
+            self.emit(out, pad, f"返回 {val}", b)
         else:
             # 兜底: generic 语句渲染
             args = []
@@ -526,7 +591,7 @@ class Reader:
                 args.append(f"{k}={vv}")
             for k, v in f.items():
                 args.append(f"{k}={v}")
-            out.append(pad + f"{t}({', '.join(args)})")
+            self.emit(out, pad, f"{t}({', '.join(args)})", b)
 
         # 挂体渲染（repeat/forever/on_key/warp/start_as_a_mirror...）
         for name, head in bodies.items():
@@ -566,6 +631,7 @@ class Reader:
         return bodies
 
     def render_if(self, b, blocks, conns, bodies, ins, indent, out, maxlines):
+        self._pending = []
         t = b.get("type")
         pad = "  " * indent
         mut = b.get("mutation") or ""
@@ -578,15 +644,17 @@ class Reader:
             v = ins.get(f"IF{idx}")
             return self.expr(v, blocks, conns) if v else "?"
 
-        out.append(pad + f"如果 {cond_str(0)} :")
+        self.emit(out, pad, f"如果 {cond_str(0)} :", b)
         if bodies.get("DO0"):
             self.render_chain(bodies["DO0"], blocks, conns, indent + 1, out, maxlines)
         for i in range(1, n_elseif + 1):
-            out.append(pad + f"否则如果 {cond_str(i)} :")
+            self._pending = []
+            self.emit(out, pad, f"否则如果 {cond_str(i)} :")
             if bodies.get(f"DO{i}"):
                 self.render_chain(bodies[f"DO{i}"], blocks, conns, indent + 1, out, maxlines)
         if has_else:
-            out.append(pad + "否则 :")
+            self._pending = []
+            self.emit(out, pad, "否则 :")
             if bodies.get("ELSE"):
                 self.render_chain(bodies["ELSE"], blocks, conns, indent + 1, out, maxlines)
 
@@ -620,6 +688,7 @@ class Reader:
         return "<无索引槽>"
 
     def render_procedure(self, bid, b, blocks, conns, indent, out, maxlines):
+        self._pending = []
         t = b.get("type")
         f = self.fields_of(b)
         name = f.get("NAME", "?")
@@ -629,10 +698,10 @@ class Reader:
         if t == "procedures_2_return_value":
             v = ins.get("VALUE")
             val = self.expr(v, blocks, conns) if v else (self.shadow_literal(b, "VALUE") or "?")
-            out.append(f"{pad}函数 {name}() -> {val}")
+            self.emit(out, pad, f"函数 {name}() -> {val}", b)
             return
         sig = ", ".join(self._def_params(bid, blocks, conns))
-        out.append(f"{pad}函数 {name}({sig}):")
+        self.emit(out, pad, f"函数 {name}({sig}):", b)
         stack = bodies.get("STACK")
         if stack:
             self.render_chain(stack, blocks, conns, indent + 1, out, maxlines)
@@ -702,6 +771,31 @@ class Reader:
         return m.group(1) if m else ""
 
 
+def dump_free_comments(comments, blocks):
+    """未挂在积木上的注释（编辑器里自由放置的注释框）单独列出在角色末尾。"""
+    if not comments:
+        return
+    used = {b.get("comment") for b in blocks.values() if b.get("comment")}
+    free = []
+    for cid, c in comments.items():
+        if not isinstance(c, dict):
+            continue
+        pid = c.get("parent_id")
+        if cid in used or (pid and pid in blocks):
+            continue
+        text = str(c.get("text") or "").strip()
+        if text:
+            free.append(text)
+    if not free:
+        return
+    print("\n── 未挂在积木上的注释:")
+    for text in free:
+        lines = text.splitlines()
+        print("  ◆ " + lines[0])
+        for ln in lines[1:]:
+            print("    " + ln)
+
+
 def dump_entity(r, ent, kind, filters, maxlines):
     name = ent.get("name") or "?"
     if filters and not any(x in name for x in filters):
@@ -709,6 +803,8 @@ def dump_entity(r, ent, kind, filters, maxlines):
     bdj = ent.get("block_data_json") or {}
     blocks = bdj.get("blocks") or {}
     conns = bdj.get("connections") or {}
+    comments = bdj.get("comments") or {}
+    r.set_comments(comments, blocks)
     styles = ent.get("styles") or []
     print(f"\n{'=' * 62}")
     print(f"{kind}: {name}   (积木 {len(blocks)} 个, 造型 {len(styles)} 个)")
@@ -730,10 +826,15 @@ def dump_entity(r, ent, kind, filters, maxlines):
             continue
         if hat.get("type") not in HATS:
             # 未挂到任何脚本下的孤立积木（拖了一半/被拆下的）
+            r._pending = []
             txt = r.expr(hat["id"], blocks, conns)
-            print(f"\n── 孤立积木 @ loc{hat.get('location')}: {txt}")
+            buf = []
+            r.emit(buf, "", txt, hat)
+            print(f"\n── 孤立积木 @ loc{hat.get('location')}: {buf[0]}")
             continue
-        print(f"\n── 脚本 @ loc{hat.get('location')}: {r.hat_label(hat)}")
+        hat_cmt = r.comment_text(hat)
+        hat_suffix = f"  # {hat_cmt}" if hat_cmt else ""
+        print(f"\n── 脚本 @ loc{hat.get('location')}: {r.hat_label(hat)}{hat_suffix}")
         out = []
         if hat.get("type") in ("start_as_a_mirror", "self_listen"):
             bodies = r.bodies_of(hat["id"], blocks, conns)
@@ -754,6 +855,7 @@ def dump_entity(r, ent, kind, filters, maxlines):
             print(line)
         if len(out) > maxlines:
             print(f"  ... (截断, 共 {len(out)} 行)")
+    dump_free_comments(comments, blocks)
 
 
 def dump_vars(proj):
@@ -771,6 +873,85 @@ def dump_vars(proj):
             print(f"  [音] {a.get('name')}")
 
 
+HATS = {"start_on_click", "start_as_a_mirror", "on_key", "on_keydown",
+        "on_swipe", "start_on_msg", "start_on_tag", "start_on_cloud_msg", "self_listen"}
+
+
+def _iter_sections(r, ent, maxlines):
+    """把一个实体的所有顶层脚本与函数拆成 (label, lines) 段，供 --ai / --json 复用。"""
+    bdj = ent.get("block_data_json") or {}
+    blocks = bdj.get("blocks") or {}
+    conns = bdj.get("connections") or {}
+    r.set_comments(bdj.get("comments") or {}, blocks)
+    tops = [b for b in blocks.values() if not b.get("parent_id")]
+    tops.sort(key=lambda x: (x.get("location") or [0, 9e9])[1])
+    for hat in tops:
+        t0 = hat.get("type")
+        out = []
+        if t0 in ("procedures_2_defnoreturn", "procedures_2_return_value"):
+            label = (hat.get("fields") or {}).get("NAME") or hat["id"]
+            r.render_procedure(hat["id"], hat, blocks, conns, 0, out, maxlines)
+        elif t0 in HATS:
+            label = "脚本:" + r.hat_label(hat)
+            ct = r.comment_text(hat)
+            if ct:
+                label += " # " + ct
+            if t0 in ("start_as_a_mirror", "self_listen"):
+                bodies = r.bodies_of(hat["id"], blocks, conns)
+                if bodies.get("DO"):
+                    r.render_chain(bodies["DO"], blocks, conns, 1, out, maxlines)
+            else:
+                nxt = None
+                for tgt, meta in (conns.get(hat["id"]) or {}).items():
+                    if meta.get("type") == "next":
+                        nxt = tgt
+                if nxt:
+                    r.render_chain(nxt, blocks, conns, 1, out, maxlines)
+        else:
+            label = "孤立积木@" + str(hat.get("location"))
+            r._pending = []
+            buf = []
+            r.emit(buf, "", r.expr(hat["id"], blocks, conns), hat)
+            out = buf
+        yield label, out
+
+
+def dump_ai(proj, r, filters, maxlines):
+    """面向 AI 代理的紧凑输出：稳定锚点 + 行号，无人类封面与分隔线。"""
+    th = proj.get("theatre") or {}
+    for kind, sec in (("场景", "scenes"), ("角色", "actors")):
+        for ent in (th.get(sec) or {}).values():
+            name = ent.get("name") or "?"
+            if filters and not any(x in name for x in filters):
+                continue
+            for label, lines in _iter_sections(r, ent, maxlines):
+                print(f"@E={kind}:{name}::{label} lines={len(lines)}")
+                for i, ln in enumerate(lines, 1):
+                    print(f"L{i:04d} {ln}")
+
+
+def dump_json(proj, r, filters, maxlines):
+    """结构化 JSON：供 agent / 脚本零歧义消费。"""
+    th = proj.get("theatre") or {}
+    ents = []
+    for kind, sec in (("场景", "scenes"), ("角色", "actors")):
+        for ent in (th.get(sec) or {}).values():
+            name = ent.get("name") or "?"
+            if filters and not any(x in name for x in filters):
+                continue
+            sections = [{"label": label, "lines": lines}
+                        for label, lines in _iter_sections(r, ent, maxlines)]
+            ents.append({"kind": kind, "name": name, "sections": sections})
+    vars_out = {}
+    for vid, v in (proj.get("variables") or {}).items():
+        vars_out[v.get("name") or vid] = {
+            "kind": "list" if v.get("type") == "list" else "var",
+            "value": v.get("value"),
+        }
+    print(json.dumps({"project": proj.get("project_name"), "ents": ents, "variables": vars_out},
+                     ensure_ascii=False))
+
+
 def main():
     args = sys.argv[1:]
     path = args[0] if args else None
@@ -778,19 +959,32 @@ def main():
         print(__doc__)
         sys.exit(2)
     filters, maxlines, no_vars = [], 200, False
+    ai_mode, json_mode = False, False
     i = 1
     while i < len(args):
         a = args[i]
-        if a == "--max":
+        if a in ("--max", "--maxlines"):   # 文档写 --maxlines、旧用法 --max，两个都认
             maxlines = int(args[i + 1]); i += 2
         elif a == "--no-vars":
             no_vars = True; i += 1
+        elif a == "--ai":
+            ai_mode = True; i += 1
+        elif a == "--json":
+            json_mode = True; i += 1
         else:
             filters.append(a); i += 1
+    if ai_mode or json_mode:
+        maxlines = 10 ** 6 if maxlines == 200 else maxlines  # 机器消费默认不截断
 
     proj = load(path)
     th = proj.get("theatre") or {}
     r = Reader(proj)
+    if json_mode:
+        dump_json(proj, r, filters, maxlines)
+        return
+    if ai_mode:
+        dump_ai(proj, r, filters, maxlines)
+        return
 
     print(f"# {proj.get('project_name', '?')}   ({path})")
     std_missing = [k for k in (
@@ -812,4 +1006,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except OSError as e:
+        # Windows 上管道被 head 提前关闭会报 errno 22 / 32，静默退出
+        if getattr(e, "errno", None) in (22, 32):
+            sys.exit(0)
+        raise

@@ -11,14 +11,18 @@ python tools/ask.py orient
 ```
 
 它会告诉你：这是什么仓库、现在该干什么、5 条最常用命令、3 条最容易犯的错。
-**跑完直接开工**
+**跑完直接开工**。若要读懂一个已有作品（尤其是大作品），开工第一条是：
+
+```bash
+python tools/bcm4_ai.py <作品.bcm4> orient
+```
 
 ## 1. 这是什么
 
-kitten4（编程猫）`.bcm4` 作品开发基础设施：**积木 DSL 生成器 + 已验证信封 + 四道校验 + VM 闭环测试**。
+kitten4（编程猫）`.bcm4` 作品开发基础设施：**积木 DSL 生成器 + 已验证信封 + 四道校验 + VM 闭环测试 + 面向 AI 代理的预编译缓存与难度索引**。
 工作方式：写 `content.js`（JS DSL 描述积木）→ 生成 `.bcm4` → 校验 → 拖进 kitten4 编辑器。
 
-两条硬规矩：**不要手写 `.bcm4` JSON**；**不要改 `envelopes/` 里信封的结构**。
+三条硬规矩：**不要手写 `.bcm4` JSON**；**不要改 `envelopes/` 里信封的结构**；**不要把大作品整份 dump 或塞进上下文**。
 
 ## 2. 任务 → 命令（照着跑，不要自己找）
 
@@ -29,7 +33,8 @@ kitten4（编程猫）`.bcm4` 作品开发基础设施：**积木 DSL 生成器 
 | **写某块积木前**（必做） | `python tools/ask.py dsl <函数名>` —— 别猜参数名 |
 | 查某积木的结构/真实用例 | `python tools/ask.py blocks --type <类型>` / `--use <类型>` |
 | 编辑器里表现不对 | `python tools/ask.py symptom <症状>` —— 按症状反查根因 |
-| 读懂别人的 .bcm4 | `python tools/ask.py task read` |
+| **读懂已有 .bcm4（尤其大作品）** | `python tools/bcm4_ai.py <f.bcm4> orient` → 缓存 + 难度索引（见 §2.2） |
+| 读懂别人的 .bcm4（人类通读） | `python tools/ask.py task read` |
 | **查某个函数/变量在项目里的来龙去脉** | `python tools/bcm4_query.py <f.bcm4> writes <列表名>` / `calls <函数名>` / `fn <函数名>` |
 | 查一个"数值突然变 NaN / 列表项数不合规范"的怪 bug | `bcm4_query.py <f> unset`（共享暂存*先读后写）+ `div`（除零点） |
 | 写 VM 闭环测试 | `python tools/ask.py task vm` |
@@ -39,7 +44,8 @@ kitten4（编程猫）`.bcm4` 作品开发基础设施：**积木 DSL 生成器 
 
 ### 2.1 代码导航：别再把整份 dump 成 txt 再 grep
 
-`bcm4_read.py` 产出的是**给人读的散文**，适合通读一遍；一旦要回答"谁写了 `列表[x]`"
+`bcm4_read.py` 原模式产出的是**给人通读的散文**；AI 代理读大作品请走 §2.2 的预编译缓存。
+一旦要回答"谁写了 `列表[x]`"
 "谁调了 `与连接`""这个函数有哪些除法"，用 `bcm4_query.py`（底层 `bcm4_api.py`，
 可 `from bcm4_api import Project` 直接用）：
 
@@ -56,6 +62,33 @@ kitten4（编程猫）`.bcm4` 作品开发基础设施：**积木 DSL 生成器 
 | 任意命令 + `--json` | 结构化输出，便于脚本/agent 消费 |
 
 > 这些命令**只读 `.bcm4` 原文**，不依赖中间产物，所以永远和文件同步。
+
+### 2.2 大作品：面向 AI 代理的预编译缓存与难度索引
+
+大作品（几 MB 以上、几千块）不要整份 dump 成 txt 或塞进上下文：造型 SVG、块坐标、
+shadow XML、广播历史占了约 99% 体积，有效逻辑压下来只有几十 KB。
+`bcm4_cache.py` 把任意 `.bcm4` 预编译成缓存（默认 `out/ai_cache/<作品名>/`，不污染作品目录），
+复用 `bcm4_api.Project` 作唯一反编译真源；`bcm4_ai.py` 是统一入口：
+
+```bash
+python tools/bcm4_ai.py <作品.bcm4> orient                  # 开工第一条：真实常量/难度画像/体检
+python tools/bcm4_ai.py <作品.bcm4> refresh                 # 改过原文后重建（指纹变化会提示）
+python tools/bcm4_ai.py <作品.bcm4> index --grade D,C       # 按 A易/B中/C难/D高危 看函数
+python tools/bcm4_ai.py <作品.bcm4> where <关键词> --around 4  # 只读取命中附近（D 级禁止整段读）
+python tools/bcm4_ai.py <作品.bcm4> fn <函数名>             # 读单个函数（带难度与调用方）
+python tools/bcm4_ai.py <作品.bcm4> roots [角色] / data <列表名> / budget <token预算> [关键词]
+python tools/bcm4_ai.py <作品.bcm4> calls <函数> / writes <名> / reads <名> / div / nan
+python tools/bcm4_ai.py <作品.bcm4> diff <另一个.bcm4>      # 与备份对比函数与数据表变化
+python tools/bcm4_ai.py <作品.bcm4> snapshot --note 用途    # 改前备份并核对指纹
+python tools/bcm4_ai.py <作品.bcm4> guard --after <备份.bcm4>  # 改后：校验+刷新+差异汇总
+```
+
+- 难度分由行数、分支、嵌套、共享 `暂存*`、除法、热度算出，函数文本首行自带风险与阅读建议；
+- 缓存含 `manifest.json`（指纹/常量）、`index.json`（难度与热点）、`tables.json`（数据表当前值）、
+  `relations.json`（调用/读写/除法索引）、`functions/` 与 `roots/`（按函数拆开的伪代码）；
+- 任何命令加 `--auto-refresh` 可在缓存过期时自动重建；加 `--json` 给脚本消费；
+- 反编译面向机器时也可用 `bcm4_read.py <作品> --ai`（稳定 `@E=角色::函数` 锚点 + 行号）
+  或 `--json`（结构化 JSON）；人类通读仍用原模式。
 
 ## 3. 铁律怎么用
 
@@ -135,6 +168,7 @@ tools4k4/
 │                   bcm4_patch.py(批量改/删积木) bcm4_build.py(构造并插入新积木)
 │                   bcm4_json.py(按 JS 规则序列化 .bcm4)
 │                   bcm4_api.py(结构查询库) bcm4_query.py(★ 代码导航: writes/calls/fn/div/unset)
+│                   bcm4_cache.py(★ 预编译缓存与难度索引) bcm4_ai.py(★ AI 代理统一入口)
 │                   kitten4_root.js(工具链定位·项目挪目录仍有效)
 │                   check_all.sh(作品门禁) check_repo.sh(仓库门禁)
 ├── data/           block_defs.json(影子模板) block_struct.json(结构摘要)
@@ -143,7 +177,7 @@ tools4k4/
 ├── envelopes/      已验证信封：球体物理.bcm4(主) 空白作品.bcm4(最小)
 ├── examples/poorphy/  完整示例：content.js + gen.js + vm_test_poorphy.py
 ├── projects/       你的项目（scaffold 生成）
-├── out/            产物（gitignore）
+├── out/            产物与 AI 逻辑缓存 out/ai_cache/（gitignore）
 ├── docs/           block_reference.md(铁律全文·按需查) workflow.md(完整工作流)
 └── reference_works/  真实作品（florr合卡 / 球体物理 / 预瞄）
 ```
@@ -156,3 +190,4 @@ tools4k4/
 - [ ] 产物已拖进 kitten4 编辑器人工验收（点绿旗 / 点角色跑一遍）
 - [ ] 没手改 `.bcm4`；没改 `envelopes/` 结构
 - [ ] 新写的积木都先过 `ask.py dsl` 确认签名
+- [ ] 读懂已有作品先跑 `bcm4_ai.py <作品> orient`，改完后跑 `refresh`；不要整份 dump 大作品

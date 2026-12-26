@@ -252,6 +252,9 @@ class Project:
         bid = ent.functions().get(name)
         if bid is None:
             return None
+        # 反编译输出同样带注释：块上挂的编辑器注释接在对应行尾
+        bdj = ent.raw.get("block_data_json") or {}
+        self.reader.set_comments(bdj.get("comments") or {}, ent.blocks)
         out = []
         self.reader.render_procedure(bid, ent.blocks[bid], ent.blocks, ent.conns, 0, out, 10 ** 6)
         return out

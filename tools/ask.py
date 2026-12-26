@@ -96,7 +96,7 @@ def cmd_orient(args):
         ("改已有项目", "ask.py task edit     →  改 content.js 后跑 check.sh"),
         ("写某块积木前", "ask.py dsl <名字>   →  查 DSL 函数（别猜参数名）"),
         ("编辑器里出问题", "ask.py symptom <症状>  →  反查根因"),
-        ("看懂别人的作品", "ask.py task read    →  反编译成伪代码"),
+        ("看懂别人的作品", "ask.py task read    →  预编译缓存 + 难度索引"),
     ]
     for a, b in tasks:
         print("  %s%s" % (pad(a, 18), b))
@@ -106,6 +106,7 @@ def cmd_orient(args):
         ("bash projects/<项目名>/check.sh", "生成 + 校验 + 连接检查"),
         ("python tools/ask.py dsl <名字>", "查生成 DSL（写积木前必查）"),
         ("python tools/ask.py blocks --type <类型>", "查积木结构/输入/影子默认值"),
+        ("python tools/bcm4_ai.py <作品.bcm4> orient", "读懂大作品（缓存+难度索引）"),
         ("bash tools/check_all.sh <作品.bcm4>", "发布门禁（信封+连接+可选 VM）"),
     ]
     print("\n【%d 条最常用命令】" % len(cmds))
@@ -151,10 +152,20 @@ TASKS = {
   3) 若改动涉及函数/参数：python tools/verify_procedures.py <产物.bcm4>（唯一能提前判死「打不开」）
   4) 若改动涉及物理/状态机/计时：同步改 vm_test 参考模型，跑闭环测试
      —— 参考模型必须与积木位级一致（ask.py law 13）""",
-    "read": """== 任务：读懂已有 .bcm4 ==
-  python tools/bcm4_read.py <作品.bcm4> [角色名过滤...] [--maxlines N] [--no-vars]
-  → 输出变量/列表清单 + 每个角色/场景的脚本树（中文积木名+参数，if/else-if 正确缩进）
-  大作品先看 reference_works/ 目录里的文件（florr合卡 / florr-重置版 / 预瞄）。
+    "read": """== 任务：读懂已有 .bcm4（面向 AI 代理，禁止把大作品整份塞进上下文）==
+  1) 开工第一条：python tools/bcm4_ai.py <作品.bcm4> orient
+     → 预编译逻辑缓存（剥掉造型/坐标/广播噪音，压缩约 40 倍）+ 当前真实常量 + 难度画像
+  2) 按理解难度 A/B/C/D 选读法：python tools/bcm4_ai.py <作品.bcm4> index --grade D,C
+     D 级（超长/多分支/共享暂存）禁止整段读，先用 where 定位：
+       python tools/bcm4_ai.py <作品.bcm4> where <关键词> --around 4
+  3) 读单个函数 / 顶层入口 / 数据表 / 关系：
+       ... fn <函数名>    ... roots [角色]    ... data <列表名>    ... writes <名>
+  4) 改前改后闭环：... snapshot --note 用途  →  ... guard --after <备份路径>
+  5) 人类通读或需要精确块图时：
+       python tools/bcm4_read.py <作品.bcm4> [角色过滤] [--maxlines N] [--no-vars]
+       python tools/bcm4_read.py <作品.bcm4> --ai [角色过滤]   （紧凑锚点+行号）
+       python tools/bcm4_read.py <作品.bcm4> --json [角色过滤] （结构化 JSON）
+       python tools/bcm4_query.py <作品.bcm4> writes <名>       （直读原文，永远同步）
   查某块积木在真实作品里怎么用：python tools/ask.py blocks --use <类型>""",
     "debug": """== 任务：调试（编辑器里表现不对） ==
   1) 按症状反查：python tools/ask.py symptom <症状关键词>
