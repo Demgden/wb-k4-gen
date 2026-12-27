@@ -6,14 +6,14 @@
 
 ## 本目录内（已入 git）
 
-| 文件 | 大小 | 用途 |
-|---|---|---|
-| `florr合卡.bcm4` | ~240 KB | 过程(procedures_2)定义/调用/参数 shadows+mutation 的紧凑真实实例 |
+**当前不随仓库分发任何 `.bcm4` 参考作品**（2026-12-27 移除过时/大体积示例，约 14 MB；
+移除前的最后一个提交为 `b97d8c9`，可用 `git show b97d8c9:reference_works/<文件名>` 取回）。
+本目录仅保留本索引。需要查询真实积木用法时，把本地 `.bcm4` 拷进本目录再执行：
 
-查询用法：
 ```bash
-python tools/query_block.py --use <积木type>     # 自动扫描本目录全部 .bcm4
-python tools/bcm4_read.py reference_works/florr合卡.bcm4
+python tools/query_block.py --use <积木type>     # 自动扫描本目录及 envelopes/projects/out
+python tools/bcm4_read.py <作品.bcm4>
+python tools/bcm4_ai.py <作品.bcm4> orient
 ```
 
 ## 信封模板（../envelopes/，参与生成）

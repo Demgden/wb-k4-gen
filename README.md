@@ -45,29 +45,19 @@ tools4k4/
 │   ├── bcm4_ai.py          ← ★AI 代理统一入口（缓存/难度/定位/预算/备份/校验闭环）
 │   ├── query_block.py      ← ★积木特性速查（字段/输入/影子/真实用例）
 │   ├── check_all.sh        ← 通用门禁：信封校验 + 连接完整性（+可选 VM 测试）
-│   └── check_repo.sh       ← 仓库自检：知识库一致 + 示例全流程
+│   └── check_repo.sh       ← 仓库自检：知识库一致 + 最小作品生成校验
 ├── data/
 │   ├── block_defs.json     ← 积木影子模板库（编辑器 define_block_xml 全集）
 │   ├── block_struct.json   ← 329 个积木的结构摘要
 │   ├── editor_block_types.json ← 编辑器积木类型注册表（876 个）
 │   ├── dsl_api.json        ← DSL API 索引（自动生成，ask.py dsl 用）
 │   └── rules.json          ← 铁律/范式/静默失败（结构化，ask.py law/symptom 用）
-├── envelopes/              ← 已验证可打开的信封模板
+├── envelopes/              ← 已验证可打开的信封模板（生成必需，勿删）
 │   ├── 球体物理.bcm4       ← 主信封（2 角色；挂载时取「引擎」壳）
 │   └── 空白作品.bcm4       ← 最小信封（验证边界用）
-├── examples/
-│   └── poorphy/            ← 完整示例：刚体物理沙盒（含 VM 闭环测试）
-│       ├── content.js      ←   内容模块（52KB 积木逻辑，学习 DSL 范本）
-│       ├── gen.js          ←   生成器（薄包装）
-│       ├── vm_test_poorphy.py ← 块图 VM 测试（VM 解释器部分可复用于任何作品）
-│       ├── PoorPhy.bcm4    ←   产出（默认测试目标）
-│       └── check_all.sh    ←   示例一键全流程
 ├── projects/               ← 你的项目（scaffold.py 生成；.gitkeep 占位）
 ├── out/                    ← 生成产物与 AI 逻辑缓存 out/ai_cache/（.gitignore 忽略）
-└── reference_works/        ← 真实作品（示例，不参与生成）
-    ├── florr合卡.bcm4      ← 函数
-    ├── 球体物理   ← 列表,计算块
-    └── 预瞄.bcm4
+└── reference_works/        ← 参考作品索引（INDEX.md；.bcm4 示例已移除，不随仓库分发）
 ```
 
 ## 快速开始
@@ -75,7 +65,7 @@ tools4k4/
 | 场景 | 命令 |
 |---|---|
 | 起新作品 | `python tools/scaffold.py 我的作品` → 改 `projects/我的作品/content.js` → `bash projects/我的作品/check.sh` |
-| 跑通示例 | `bash examples/poorphy/check_all.sh`（生成 + 校验 + VM 240 帧闭环测试） |
+| 验证最小链路 | `node tools/gen_basic.js` → `bash tools/check_all.sh out/基础.bcm4` |
 | 学习 DSL | 读 `tools/template_work.js`（从零搭最小作品）→ `node tools/template_work.js` → `out/我的作品(模板).bcm4` |
 
 ```js
@@ -97,7 +87,7 @@ python tools/bcm4_ai.py 作品.bcm4 guard --after 备份.bcm4 # 改后：校验 
 `bcm4_read.py <作品> --ai`（紧凑锚点+行号）或 `--json`（结构化）。
 
 ### 人类通读模式
-python tools/bcm4_read.py reference_works/作品.bcm4
+python tools/bcm4_read.py <作品.bcm4>
 
 ### 定位定义&调用（AI agent友好）
 python tools/bcm4_query.py 作品.bcm4 writes x       # 列表/变量的每个写点
@@ -108,8 +98,18 @@ python tools/bcm4_query.py 作品.bcm4 nan            # 除零 + 未初始化共
 ### 校验任意作品（发布门禁）
 bash tools/check_all.sh out/我的作品.bcm4 [vm_test.py]
 
-### 仓库自检（知识库一致 + 示例全流程）
+### 仓库自检（知识库一致 + 最小作品生成校验）
 bash tools/check_repo.sh [--full]
 
 ### 空白基础作品（快速验证编辑器链路）
 node tools/gen_basic.js
+
+## 仓库瘦身记录（交接索引）
+
+2026-12-27 移除以下过时且体积大的示例（约 14 MB），仓库只保留工具链、数据与信封模板：
+
+- `examples/poorphy/`（刚体物理沙盒完整示例，含 `PoorPhy.bcm4` 4.05 MB、`poorphy_content.js`、`gen.js`、`vm_test_poorphy.py`、`check_all.sh`）
+- `reference_works/` 下的 `.bcm4` 参考作品（`florr合卡.bcm4`、`预瞄.bcm4` 及本地副本 `球体物理.bcm4`）
+
+从历史恢复示例：`git show b97d8c9:examples/poorphy/poorphy_content.js`（其余文件同理，`b97d8c9` 是移除前的最后一个提交）。
+需要参考作品时，把本地 `.bcm4` 拷进 `reference_works/` 再跑 `query_block.py --use` / `bcm4_ai.py orient`；`envelopes/` 两个信封仍在，生成器不受影响。

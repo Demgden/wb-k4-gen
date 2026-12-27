@@ -9,7 +9,7 @@
   data/block_defs.json    编辑器 define_block_xml 全集 = 字段/输入/影子默认值的权威模板
   data/block_struct.json  329 个积木的结构摘要（output/prev/next/inputs kind）
   全仓 *.bcm4             真实作品 = 用法的 ground truth（--use 模式；扫描
-                          reference_works/ envelopes/ examples/ projects/ out/）
+                          reference_works/ envelopes/ projects/ out/）
 
 用法：
   python query_block.py <关键词>...          模糊搜索（匹配 type 名或定义 XML 内容）
@@ -35,9 +35,9 @@ ROOT = os.path.join(HERE, "..")
 DEFS = os.path.join(ROOT, "data", "block_defs.json")
 STRUCT = os.path.join(ROOT, "data", "block_struct.json")
 
-# --use 模式的用例扫描范围：全仓 .bcm4（真实作品 + 信封 + 示例产出 + 你的项目 + out 产物）。
-# 只用 reference_works/ 会漏掉绝大多数积木的真实用法（如 check_key 只在示例/项目里出现）。
-WORK_DIRS = ("reference_works", "envelopes", "examples", "projects", "out")
+# --use 模式的用例扫描范围：全仓 .bcm4（真实作品 + 信封 + 你的项目 + out 产物）。
+# 只用 reference_works/ 可能漏掉积木用法（如 check_key 多出现在项目里）。
+WORK_DIRS = ("reference_works", "envelopes", "projects", "out")
 
 
 def load_defs():
@@ -147,7 +147,7 @@ def use_type(t):
             fieldvals.setdefault(fn, {}).setdefault(str(fv), 0)
             fieldvals[fn][str(fv)] += 1
     if not counts:
-        print("全仓 .bcm4（reference_works/envelopes/examples/projects/out）里没有 %s 的用例。" % t)
+        print("全仓 .bcm4（reference_works/envelopes/projects/out）里没有 %s 的用例。" % t)
         print("（可把更大的真实作品拷进 reference_works/ 再查，或用 --type 看模板）")
         return
     print("type: %s —— 真实作品用例（全仓扫描）" % t)

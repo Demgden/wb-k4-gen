@@ -138,12 +138,12 @@ def cmd_orient(args):
 TASKS = {
     "new": """== 任务：从零做新作品 ==
   1) python tools/scaffold.py <项目名>          → 生成 projects/<项目名>/ 骨架
-  2) 只改 content.js。DSL 照抄 examples/poorphy/poorphy_content.js（完整范本）
-                或 tools/template_work.js（最小示例）
+  2) 只改 content.js。DSL 参照 tools/template_work.js（最小示例）
+                和 scaffold 生成的骨架 projects/<项目名>/content.js
   3) 写每一块新积木前：python tools/ask.py dsl <名字>   （别猜参数名）
   4) bash projects/<项目名>/check.sh            → 全过，产物在 out/<项目名>.bcm4
-  5) 玩法有物理/状态机/计时逻辑 → 抄 examples/poorphy/vm_test_poorphy.py
-     改参考模型，做闭环测试（ask.py task vm）
+  5) 玩法有物理/状态机/计时逻辑 → 在项目里写 vm_test.py 做闭环测试
+     （块图解释器写法见 docs/workflow.md 第四节，ask.py task vm）
   6) 拖进 kitten4 编辑器人工验收：点绿旗、点角色跑一遍""",
     "edit": """== 任务：改已有项目 ==
   1) 定位：projects/<项目名>/content.js 是唯一的逻辑源；gen.js 只是挂载信封的薄包装
@@ -178,7 +178,8 @@ TASKS = {
   4) VM 与编辑器分叉 → ask.py law 13 的调试方法（精确 == 逐帧扫描定位首帧分歧）""",
     "vm": """== 任务：VM 闭环测试 ==
   1) 目的：Python 参考模型 vs 积木公式，位级一致。防「校验器全过但行为错」。
-  2) 照抄 examples/poorphy/vm_test_poorphy.py 改：block 图解释器 + 参考模型 + 逐帧比对
+  2) 在 projects/<项目名>/vm_test.py 自写：block 图解释器 + 参考模型 + 逐帧比对
+     （思路见 docs/workflow.md 第四节；仓库已不附带示例 VM 脚本）
   3) 铁律（ask.py law 13 / 14）：
      - 浮点乘加结合顺序必须与积木逐一对应
      - 禁 x ** 2（Python 的 ** 走 C pow，与 x*x 有 ULP 差）→ 写 x*x

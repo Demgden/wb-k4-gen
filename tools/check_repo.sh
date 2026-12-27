@@ -3,8 +3,8 @@
 #
 # 用途：新机器/新 agent 接手后第一条命令。先确认基础设施可信，再开工写作品。
 # 用法：
-#   bash tools/check_repo.sh              # 门禁全套（不含 VM 闭环，较快）
-#   bash tools/check_repo.sh --full       # 追加 PoorPhy 示例的 VM 闭环测试（较慢）
+#   bash tools/check_repo.sh              # 门禁全套（较快）
+#   bash tools/check_repo.sh --full       # 同上，并打印最小作品生成校验的完整输出
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd -W)"   # -W = Windows 风格绝对路径（pwd 默认返回 /g/... ，传给原生 python/node 会变 G://g//...）
 ROOT="$(cd "$HERE/.." && pwd -W)"
@@ -23,11 +23,12 @@ echo "== 3) 编辑器积木注册表 ===========================================
 python "$HERE/extract_registry.py" --check 2>/dev/null || echo "  (跳过：未提供 kitten.js 路径，注册表沿用 data/editor_block_types.json)"
 
 echo ""
-echo "== 4) 示例作品全流程（PoorPhy：生成 → 校验 → 连接 → VM 闭环）==========="
+echo "== 4) 最小作品生成与校验（gen_basic → 信封校验 → 连接完整性）========"
+node "$HERE/gen_basic.js"
 if [ "$FULL" = "1" ]; then
-  bash "$ROOT/examples/poorphy/check_all.sh"
+  bash "$HERE/check_all.sh" "$ROOT/out/基础.bcm4"
 else
-  bash "$ROOT/examples/poorphy/check_all.sh" 2>&1 | tail -20
+  bash "$HERE/check_all.sh" "$ROOT/out/基础.bcm4" 2>&1 | tail -20
 fi
 
 echo ""

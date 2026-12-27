@@ -136,7 +136,7 @@ python tools/verify_dsl.py                   # 知识库与实现一致（仓库
 ```
 
 全跑：`bash tools/check_all.sh <f.bcm4> [vm_test.py]`
-仓库自检（含 PoorPhy 示例全流程）：`bash tools/check_repo.sh [--full]`
+仓库自检（知识库一致 + 最小作品生成校验）：`bash tools/check_repo.sh [--full]`
 
 ## 5.1 项目挪目录了怎么办
 
@@ -174,12 +174,11 @@ tools4k4/
 ├── data/           block_defs.json(影子模板) block_struct.json(结构摘要)
 │                   editor_block_types.json(编辑器注册表) dsl_api.json(DSL 索引)
 │                   rules.json(铁律/范式/静默失败)
-├── envelopes/      已验证信封：球体物理.bcm4(主) 空白作品.bcm4(最小)
-├── examples/poorphy/  完整示例：content.js + gen.js + vm_test_poorphy.py
+├── envelopes/      已验证信封：球体物理.bcm4(主) 空白作品.bcm4(最小·生成必需)
 ├── projects/       你的项目（scaffold 生成）
 ├── out/            产物与 AI 逻辑缓存 out/ai_cache/（gitignore）
 ├── docs/           block_reference.md(铁律全文·按需查) workflow.md(完整工作流)
-└── reference_works/  真实作品（florr合卡 / 球体物理 / 预瞄）
+└── reference_works/  INDEX.md（.bcm4 参考作品已移除，按需拷入本地作品）
 ```
 
 ## 7. 交付前

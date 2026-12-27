@@ -20,8 +20,9 @@ cd projects/我的作品 && bash check.sh
 # 3. 写你的逻辑：只改 content.js
 ```
 
-**content.js 怎么写**：照抄 `examples/poorphy/content.js` 的对应模式
-（变量/列表/过程/循环/帽子），或 `tools/template_work.js` 的 DSL 用法。
+**content.js 怎么写**：照抄 `tools/template_work.js` 的 DSL 用法，或参照
+`python tools/scaffold.py 我的作品` 生成的最小骨架（变量/列表/过程/循环/帽子）。
+不确定积木结构时用 `python tools/query_block.py --type <type>` 查模板。
 不确定积木结构时先 `python ../../tools/query_block.py --type <type>` 再写；
 不确定用哪个 DSL 函数时先 `python ../../tools/ask.py dsl <名字>`。
 
@@ -66,13 +67,13 @@ git add -A && git commit -m "..."
 
 ## 四、VM 闭环测试怎么写（进阶，玩法复杂后必做）
 
-问题：Python 原型对 ≠ 积木翻译对。`examples/poorphy/vm_test_poorphy.py`
-提供了一个**块图虚拟机**（VM 类：真解释 .bcm4 的 blocks/connections），
-用法是「VM 执行积木 vs Python 参考模型，逐帧逐项位级对比」。
+问题：Python 原型对 ≠ 积木翻译对。仓库不再附带示例 VM 脚本，需在
+`projects/我的作品/vm_test.py` 自写一个**块图虚拟机**（真解释 .bcm4 的
+blocks/connections），做「VM 执行积木 vs Python 参考模型，逐帧逐项位级对比」。
 
-复用它：
-1. `cp examples/poorphy/vm_test_poorphy.py projects/我的作品/vm_test.py`
-2. 把参考模型（`Ref` 类）换成你的玩法逻辑；保留 VM 类与 `cmp_state` 框架
+做法：
+1. 读 `python tools/bcm4_read.py out/我的作品.bcm4 --json` 拿到块图，写一个最小解释器
+2. 写参考模型（与积木公式位级一致），逐帧比对状态
 3. 脚本化输入（按键/鼠标/点击事件序列），跑 N 帧对比
 
 **参考模型必须与积木位级一致**（血泪铁律）：
@@ -90,5 +91,5 @@ git add -A && git commit -m "..."
 | `projects/<名字>/` | 你的作品（content.js 为主） | 是（私有作品可自行 .gitignore） |
 | `out/` | 生成产物 | 否（.gitignore） |
 | `envelopes/` | 信封模板 | 是 |
-| `examples/` | 完整示例（PoorPhy） | 是 |
-| `reference_works/` | 真实作品（查询/对照） | 是（大作品按需） |
+| `examples/` | 已移除（2026-12-27，过时/大体积示例） | 否 |
+| `reference_works/` | 仅 INDEX.md；真实作品按需从本地拷入 | 是（索引） |

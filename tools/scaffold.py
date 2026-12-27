@@ -137,7 +137,7 @@ python ../../tools/ask.py blocks --use <type>   # 看真实作品里的用法
 
 ## 闭环测试（可选）
 
-玩法变复杂后，仿照 `../../examples/poorphy/vm_test_poorphy.py` 写一个
+玩法变复杂后，参照 `../../docs/workflow.md` 第四节自己写一个
 `vm_test.py`（块图解释器 + 参考模型逐帧对比），然后：
 ```bash
 bash ../../tools/check_all.sh "../../out/__NAME__.bcm4" vm_test.py
