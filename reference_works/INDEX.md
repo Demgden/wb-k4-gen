@@ -1,13 +1,13 @@
 # reference_works —— 真实参考作品索引
 
-这些 `.bcm4` 是**已验证能在 kitten4 编辑器打开/运行**的真实作品，用作：
+放进本目录的 `.bcm4` 应是**已验证能在 kitten4 编辑器打开/运行**的真实作品，用作：
 ① 积木用法的 ground truth（`query_block.py --use`）；② `bcm4_read.py` 反编译练习。
 信封模板在 `../envelopes/`（不在这里）。
 
 ## 本目录内（已入 git）
 
 **当前不随仓库分发任何 `.bcm4` 参考作品**（2026-12-27 移除过时/大体积示例，约 14 MB；
-移除前的最后一个提交为 `b97d8c9`，可用 `git show b97d8c9:reference_works/<文件名>` 取回）。
+移除前的最后一个提交为 `637add6`，可用 `git show 637add6:reference_works/<文件名>` 取回）。
 本目录仅保留本索引。需要查询真实积木用法时，把本地 `.bcm4` 拷进本目录再执行：
 
 ```bash

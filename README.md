@@ -111,5 +111,5 @@ node tools/gen_basic.js
 - `examples/poorphy/`（刚体物理沙盒完整示例，含 `PoorPhy.bcm4` 4.05 MB、`poorphy_content.js`、`gen.js`、`vm_test_poorphy.py`、`check_all.sh`）
 - `reference_works/` 下的 `.bcm4` 参考作品（`florr合卡.bcm4`、`预瞄.bcm4` 及本地副本 `球体物理.bcm4`）
 
-从历史恢复示例：`git show b97d8c9:examples/poorphy/poorphy_content.js`（其余文件同理，`b97d8c9` 是移除前的最后一个提交）。
+从历史恢复示例：`git show 637add6:examples/poorphy/poorphy_content.js`（其余文件同理，`637add6` 是移除前的最后一个提交）。
 需要参考作品时，把本地 `.bcm4` 拷进 `reference_works/` 再跑 `query_block.py --use` / `bcm4_ai.py orient`；`envelopes/` 两个信封仍在，生成器不受影响。
