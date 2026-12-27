@@ -104,9 +104,9 @@ bash tools/check_repo.sh [--full]
 ### 空白基础作品（快速验证编辑器链路）
 node tools/gen_basic.js
 
-## 仓库瘦身记录（交接索引）
+## 提交
 
-2026-12-27 移除以下过时且体积大的示例（约 14 MB），仓库只保留工具链、数据与信封模板：
+2026-12-27 移除以下过时且体积大的示例：
 
 - `examples/poorphy/`（刚体物理沙盒完整示例，含 `PoorPhy.bcm4` 4.05 MB、`poorphy_content.js`、`gen.js`、`vm_test_poorphy.py`、`check_all.sh`）
 - `reference_works/` 下的 `.bcm4` 参考作品（`florr合卡.bcm4`、`预瞄.bcm4` 及本地副本 `球体物理.bcm4`）
